@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>PhishGuard — Phishing Email Detection System</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap');
+
+  :root {
+    --bg:        #0B0F1A;
+    --surface:   #111827;
+    --card:      #161D2E;
+    --border:    #1E2A40;
+    --accent:    #3B82F6;
+    --accent2:   #06B6D4;
+    --danger:    #EF4444;
+    --warn:      #F59E0B;
+    --safe:      #10B981;
+    --text:      #E2E8F0;
+    --muted:     #64748B;
+    --mono:      'JetBrains Mono', monospace;
+    --sans:      'Space Grotesk', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Animated grid background ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(59,130,246,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(59,130,246,0.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrap { position: relative; z-index: 1; max-width: 1000px; margin: 0 auto; padding: 0 20px 60px; }
+
+  /* ── Header ── */
+  header {
+    padding: 40px 0 32px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 36px;
+    display: flex; align-items: center; gap: 16px;
+  }
+  .logo-icon {
+    width: 48px; height: 48px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 24px; flex-shrink: 0;
+    box-shadow: 0 0 20px rgba(59,130,246,0.35);
+  }
+  .logo-text h1 { font-size: 26px; font-weight: 700; letter-spacing: -0.5px; }
+  .logo-text p  { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .badge {
+    margin-left: auto;
+    background: rgba(59,130,246,0.12);
+    border: 1px solid rgba(59,130,246,0.3);
+    color: var(--accent);
+    font-family: var(--mono);
+    font-size: 11px; font-weight: 600;
+    padding: 4px 10px; border-radius: 20px;
+  }
+
+  /* ── Tabs ── */
+  .tabs { display: flex; gap: 4px; margin-bottom: 24px; }
+  .tab {
+    padding: 9px 20px; border-radius: 8px; border: 1px solid transparent;
+    font-family: var(--sans); font-size: 13px; font-weight: 500;
+    cursor: pointer; transition: all .2s; background: transparent; color: var(--muted);
+  }
+  .tab:hover { color: var(--text); background: rgba(255,255,255,0.04); }
+  .tab.active {
+    background: var(--card); border-color: var(--border);
+    color: var(--text);
+  }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  /* ── Input area ── */
+  .input-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 20px;
+  }
+  .input-card label {
+    display: block; font-size: 12px; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 1px;
+    color: var(--muted); margin-bottom: 10px;
+  }
+  .input-card textarea, .input-card input[type=text] {
+    width: 100%; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 10px;
+    color: var(--text); font-family: var(--mono); font-size: 13px;
+    padding: 14px 16px; resize: vertical; outline: none;
+    transition: border-color .2s;
+  }
+  .input-card textarea { min-height: 160px; }
+  .input-card textarea:focus, .input-card input[type=text]:focus {
+    border-color: var(--accent);
+  }
+
+  .row { display: flex; gap: 14px; margin-bottom: 16px; flex-wrap: wrap; }
+  .row .input-card { flex: 1; min-width: 260px; margin-bottom: 0; }
+
+  .analyze-btn {
+    width: 100%; padding: 15px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border: none; border-radius: 12px;
+    color: white; font-family: var(--sans); font-size: 15px; font-weight: 600;
+    cursor: pointer; transition: opacity .2s, transform .1s;
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+  }
+  .analyze-btn:hover { opacity: 0.9; }
+  .analyze-btn:active { transform: scale(0.99); }
+  .analyze-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  /* ── Samples ── */
+  .samples-label { font-size: 12px; color: var(--muted); margin-bottom: 10px; font-weight: 500; }
+  .sample-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+  .chip {
+    padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 500;
+    cursor: pointer; transition: all .15s; border: 1px solid;
+  }
+  .chip-danger { background: rgba(239,68,68,0.1); border-color: rgba(239,68,68,0.3); color: #FCA5A5; }
+  .chip-warn   { background: rgba(245,158,11,0.1); border-color: rgba(245,158,11,0.3); color: #FCD34D; }
+  .chip-safe   { background: rgba(16,185,129,0.1); border-color: rgba(16,185,129,0.3); color: #6EE7B7; }
+  .chip:hover { opacity: 0.8; transform: translateY(-1px); }
+
+  /* ── Result ── */
+  #result-area { display: none; }
+
+  .verdict-bar {
+    border-radius: 14px; padding: 22px 26px;
+    display: flex; align-items: center; gap: 18px;
+    margin-bottom: 20px; border: 1px solid;
+  }
+  .verdict-bar.phishing  { background: rgba(239,68,68,0.08); border-color: rgba(239,68,68,0.3); }
+  .verdict-bar.suspicious{ background: rgba(245,158,11,0.08); border-color: rgba(245,158,11,0.3); }
+  .verdict-bar.safe      { background: rgba(16,185,129,0.08); border-color: rgba(16,185,129,0.3); }
+
+  .verdict-icon { font-size: 40px; flex-shrink: 0; }
+  .verdict-text h2 { font-size: 20px; font-weight: 700; }
+  .verdict-text p  { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .verdict-bar.phishing  .verdict-text h2 { color: var(--danger); }
+  .verdict-bar.suspicious .verdict-text h2 { color: var(--warn); }
+  .verdict-bar.safe      .verdict-text h2 { color: var(--safe); }
+
+  .score-ring {
+    margin-left: auto; flex-shrink: 0;
+    width: 72px; height: 72px; position: relative;
+  }
+  .score-ring svg { transform: rotate(-90deg); }
+  .score-ring .score-num {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    font-family: var(--mono); font-size: 18px; font-weight: 700;
+  }
+  .score-ring .score-lbl { font-size: 9px; color: var(--muted); font-weight: 400; }
+
+  /* ── Indicator grid ── */
+  .indicators-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(280px,1fr));
+    gap: 12px; margin-bottom: 20px;
+  }
+  .indicator-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px;
+    display: flex; gap: 12px; align-items: flex-start;
+  }
+  .indicator-card .ind-icon {
+    font-size: 20px; flex-shrink: 0; margin-top: 2px;
+  }
+  .indicator-card .ind-body h4 { font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+  .indicator-card .ind-body p  { font-size: 12px; color: var(--muted); line-height: 1.5; }
+  .indicator-card.flag-red   { border-color: rgba(239,68,68,0.35); }
+  .indicator-card.flag-amber { border-color: rgba(245,158,11,0.35); }
+  .indicator-card.flag-green { border-color: rgba(16,185,129,0.35); }
+
+  /* ── Header analysis ── */
+  .section-title {
+    font-size: 12px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 1.2px; color: var(--muted); margin-bottom: 12px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .section-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  .mono-block {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 16px;
+    font-family: var(--mono); font-size: 12px; line-height: 1.7;
+    color: var(--muted); white-space: pre-wrap; word-break: break-all;
+    margin-bottom: 20px; max-height: 200px; overflow-y: auto;
+  }
+  .mono-block .hl-red   { color: var(--danger); font-weight: 600; }
+  .mono-block .hl-amber { color: var(--warn); font-weight: 600; }
+  .mono-block .hl-green { color: var(--safe); font-weight: 600; }
+
+  /* ── Awareness tab ── */
+  .awareness-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(290px,1fr));
+    gap: 16px;
+  }
+  .awareness-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 22px;
+  }
+  .awareness-card .aw-num {
+    font-family: var(--mono); font-size: 11px; color: var(--accent);
+    font-weight: 600; margin-bottom: 10px; letter-spacing: 1px;
+  }
+  .awareness-card h3 { font-size: 15px; font-weight: 600; margin-bottom: 8px; }
+  .awareness-card p  { font-size: 13px; color: var(--muted); line-height: 1.6; }
+  .awareness-card .aw-icon { font-size: 28px; margin-bottom: 12px; }
+
+  /* ── Loading ── */
+  .spinner {
+    width: 20px; height: 20px;
+    border: 2px solid rgba(255,255,255,0.3);
+    border-top-color: white;
+    border-radius: 50%;
+    animation: spin .7s linear infinite;
+    display: none;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Risk table ── */
+  .risk-table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+  .risk-table th, .risk-table td {
+    padding: 11px 14px; text-align: left; font-size: 13px;
+    border-bottom: 1px solid var(--border);
+  }
+  .risk-table th { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px; }
+  .risk-table tr:last-child td { border-bottom: none; }
+  .risk-table tr:hover td { background: rgba(255,255,255,0.02); }
+
+  .pill {
+    display: inline-block; padding: 3px 10px; border-radius: 12px;
+    font-size: 11px; font-weight: 600; font-family: var(--mono);
+  }
+  .pill-red    { background: rgba(239,68,68,0.15); color: #FCA5A5; }
+  .pill-amber  { background: rgba(245,158,11,0.15); color: #FCD34D; }
+  .pill-green  { background: rgba(16,185,129,0.15); color: #6EE7B7; }
+  .pill-blue   { background: rgba(59,130,246,0.15); color: #93C5FD; }
+
+  /* ── Prevention tips ── */
+  .tip-list { list-style: none; }
+  .tip-list li {
+    padding: 10px 0; border-bottom: 1px solid var(--border);
+    font-size: 13px; color: var(--muted); display: flex; gap: 10px;
+    line-height: 1.5;
+  }
+  .tip-list li:last-child { border-bottom: none; }
+  .tip-list li::before { content: '→'; color: var(--accent); font-weight: 700; flex-shrink: 0; }
+
+  .info-box {
+    background: rgba(59,130,246,0.07); border: 1px solid rgba(59,130,246,0.2);
+    border-radius: 10px; padding: 14px 16px; font-size: 13px;
+    color: var(--muted); margin-bottom: 20px; line-height: 1.6;
+  }
+
+  @media (max-width: 600px) {
+    header { flex-wrap: wrap; }
+    .badge { margin-left: 0; }
+    .score-ring { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- Header -->
+  <header>
+    <div class="logo-icon">🎣</div>
+    <div class="logo-text">
+      <h1>PhishGuard</h1>
+      <p>Phishing Email Detection & Awareness System</p>
+    </div>
+    <div class="badge">FUTURE_CS_02</div>
+  </header>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('analyze')">🔍 Analyze Email</button>
+    <button class="tab" onclick="switchTab('awareness')">📚 Awareness Guide</button>
+    <button class="tab" onclick="switchTab('samples')">📧 Sample Emails</button>
+  </div>
+
+  <!-- ── TAB: Analyze ── -->
+  <div class="tab-content active" id="tab-analyze">
+
+    <div class="info-box">
+      Paste a suspicious email below — include the subject, sender, and body. You can also paste raw email headers for a deeper analysis.
+    </div>
+
+    <div class="samples-label">Quick-load a sample email:</div>
+    <div class="sample-chips">
+      <span class="chip chip-danger" onclick="loadSample('bank')">🏦 Bank Alert Phish</span>
+      <span class="chip chip-danger" onclick="loadSample('prize')">🎁 Prize Scam</span>
+      <span class="chip chip-warn"  onclick="loadSample('it')">💻 IT Support Request</span>
+      <span class="chip chip-safe"  onclick="loadSample('legit')">✅ Legitimate Newsletter</span>
+    </div>
+
+    <div class="row">
+      <div class="input-card">
+        <label>From (Sender)</label>
+        <input type="text" id="inp-from" placeholder="e.g. security@paypa1.com"/>
+      </div>
+      <div class="input-card">
+        <label>Subject Line</label>
+        <input type="text" id="inp-subject" placeholder="e.g. URGENT: Verify your account"/>
+      </div>
+    </div>
+
+    <div class="input-card" style="margin-bottom:16px">
+      <label>Email Body</label>
+      <textarea id="inp-body" placeholder="Paste the full email body here…"></textarea>
+    </div>
+
+    <div class="input-card" style="margin-bottom:20px">
+      <label>Email Headers (optional)</label>
+      <textarea id="inp-headers" style="min-height:90px" placeholder="Paste raw email headers here for deeper analysis…"></textarea>
+    </div>
+
+    <button class="analyze-btn" id="analyze-btn" onclick="analyzeEmail()">
+      <div class="spinner" id="spinner"></div>
+      <span id="btn-text">⚡ Analyze Email</span>
+    </button>
+
+    <!-- Result -->
+    <div id="result-area" style="margin-top:28px">
+      <div class="verdict-bar" id="verdict-bar">
+        <div class="verdict-icon" id="verdict-icon"></div>
+        <div class="verdict-text">
+          <h2 id="verdict-title"></h2>
+          <p id="verdict-sub"></p>
+        </div>
+        <div class="score-ring">
+          <svg width="72" height="72" viewBox="0 0 72 72">
+            <circle cx="36" cy="36" r="30" fill="none" stroke="#1E2A40" stroke-width="8"/>
+            <circle id="score-arc" cx="36" cy="36" r="30" fill="none" stroke-width="8"
+                    stroke-dasharray="188.5" stroke-dashoffset="188.5"
+                    stroke-linecap="round" style="transition: stroke-dashoffset 1s ease"/>
+          </svg>
+          <div class="score-num">
+            <span id="score-val">0</span>
+            <span class="score-lbl">RISK</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-title">Detected Indicators</div>
+      <div class="indicators-grid" id="indicators-grid"></div>
+
+      <div id="header-section" style="display:none">
+        <div class="section-title">Header Analysis</div>
+        <div class="mono-block" id="header-output"></div>
+      </div>
+
+      <div class="section-title">Risk Breakdown</div>
+      <table class="risk-table">
+        <thead>
+          <tr><th>Category</th><th>Finding</th><th>Severity</th></tr>
+        </thead>
+        <tbody id="risk-tbody"></tbody>
+      </table>
+
+      <div class="section-title">Prevention Guidance</div>
+      <ul class="tip-list" id="tips-list"></ul>
+    </div>
+  </div>
+
+  <!-- ── TAB: Awareness ── -->
+  <div class="tab-content" id="tab-awareness">
+    <div class="section-title" style="margin-bottom:20px">Common Phishing Techniques</div>
+    <div class="awareness-grid">
+      <div class="awareness-card">
+        <div class="aw-icon">🎭</div>
+        <div class="aw-num">TECHNIQUE 01</div>
+        <h3>Sender Spoofing</h3>
+        <p>Attackers forge the "From" display name to look like a trusted brand (e.g. "PayPal Security") while the actual email domain is completely different. Always check the raw email address, not just the display name.</p>
+      </div>
+      <div class="awareness-card">
+        <div class="aw-icon">🔗</div>
+        <div class="aw-num">TECHNIQUE 02</div>
+        <h3>Lookalike Domains</h3>
+        <p>Domains like paypa1.com (digit 1 instead of l), arnazon.com, or secure-paypal.com are registered to fool victims. Hover over links before clicking — the real URL appears in your browser's status bar.</p>
+      </div>
+      <div class="awareness-card">
+        <div class="aw-icon">⏰</div>
+        <div class="aw-num">TECHNIQUE 03</div>
+        <h3>Urgency & Fear Tactics</h3>
+        <p>Phrases like "Your account will be suspended in 24 hours" or "Immediate action required" are designed to bypass rational thinking and make you act impulsively. Slow down — legitimate companies give you time.</p>
+      </div>
+      <div class="awareness-card">
+        <div class="aw-icon">🏆</div>
+        <div class="aw-num">TECHNIQUE 04</div>
+        <h3>Prize & Reward Scams</h3>
+        <p>Emails claiming you've won a prize, lottery, or gift card you never entered. They collect personal details or upfront "processing fees". If you didn't enter a contest, you can't win it.</p>
+      </div>
+      <div class="awareness-card">
+        <div class="aw-icon">📎</div>
+        <div class="aw-num">TECHNIQUE 05</div>
+        <h3>Malicious Attachments</h3>
+        <p>Word docs, Excel files, PDFs, or ZIP archives containing macros or executables that install malware when opened. Scan attachments with antivirus before opening, especially from unknown senders.</p>
+      </div>
+      <div class="awareness-card">
+        <div class="aw-icon">🧑‍💼</div>
+        <div class="aw-num">TECHNIQUE 06</div>
+        <h3>CEO / BEC Fraud</h3>
+        <p>Business Email Compromise (BEC) attacks impersonate executives to authorise wire transfers or credential harvesting. Always verify financial requests through a secondary channel (phone call).</p>
+      </div>
+    </div>
+
+    <div class="section-title" style="margin:32px 0 16px">Red Flags Checklist</div>
+    <table class="risk-table">
+      <thead><tr><th>Indicator</th><th>What to Check</th><th>Risk</th></tr></thead>
+      <tbody>
+        <tr><td>Sender domain</td><td>Does it exactly match the company's official domain?</td><td><span class="pill pill-red">HIGH</span></td></tr>
+        <tr><td>Generic greeting</td><td>"Dear Customer" instead of your actual name</td><td><span class="pill pill-amber">MEDIUM</span></td></tr>
+        <tr><td>Urgency language</td><td>"Act now", "Immediate action", "Within 24 hours"</td><td><span class="pill pill-red">HIGH</span></td></tr>
+        <tr><td>Suspicious links</td><td>Hover to see real URL — does it match the anchor text?</td><td><span class="pill pill-red">HIGH</span></td></tr>
+        <tr><td>Grammar errors</td><td>Poor spelling, odd phrasing, inconsistent formatting</td><td><span class="pill pill-amber">MEDIUM</span></td></tr>
+        <tr><td>Credential requests</td><td>Any email asking for passwords, SSN, card numbers</td><td><span class="pill pill-red">HIGH</span></td></tr>
+        <tr><td>Unexpected attachments</td><td>.exe, .doc with macros, .zip from unknown senders</td><td><span class="pill pill-red">HIGH</span></td></tr>
+        <tr><td>Mismatched branding</td><td>Logos pixelated, colours off, no proper footer</td><td><span class="pill pill-amber">MEDIUM</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ── TAB: Samples ── -->
+  <div class="tab-content" id="tab-samples">
+    <div class="info-box">Real-world phishing examples (anonymised). Use these to understand attacker patterns — then try them in the Analyze tab.</div>
+
+    <div class="section-title" style="margin-bottom:16px">Phishing Email Examples</div>
+
+    <div class="input-card" style="margin-bottom:16px; border-color:rgba(239,68,68,0.3)">
+      <label style="color:#FCA5A5">🔴 HIGH RISK — Bank Account Suspension</label>
+      <div style="font-family:var(--mono);font-size:12px;color:var(--muted);line-height:1.7;margin-top:8px">
+        <b style="color:#FCA5A5">From:</b> security@secure-bankofamerica-alerts.com<br>
+        <b style="color:#FCA5A5">Subject:</b> URGENT: Your account has been suspended<br><br>
+        Dear Valued Customer,<br><br>
+        We have detected suspicious activity on your Bank of America account. Your account has been temporarily suspended for security reasons.<br><br>
+        To restore access, click here immediately: <span style="color:var(--danger)">http://bankofamerica-secure-login.xyz/verify</span><br><br>
+        You must verify within 24 HOURS or your account will be permanently closed.<br><br>
+        Bank of America Security Team
+      </div>
+      <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
+        <span class="pill pill-red">Fake domain</span>
+        <span class="pill pill-red">Urgency</span>
+        <span class="pill pill-red">Suspicious link</span>
+        <span class="pill pill-amber">Generic greeting</span>
+      </div>
+    </div>
+
+    <div class="input-card" style="margin-bottom:16px; border-color:rgba(245,158,11,0.3)">
+      <label style="color:#FCD34D">🟠 SUSPICIOUS — IT Support Request</label>
+      <div style="font-family:var(--mono);font-size:12px;color:var(--muted);line-height:1.7;margin-top:8px">
+        <b style="color:#FCD34D">From:</b> it-support@company-helpdesk.net<br>
+        <b style="color:#FCD34D">Subject:</b> Action Required: Microsoft 365 Password Expiry<br><br>
+        Hello,<br><br>
+        Your Microsoft 365 password will expire in 2 days. Please update it by logging into our portal:<br><br>
+        <span style="color:var(--warn)">https://microsoft365-renewal.company-helpdesk.net/update</span><br><br>
+        If you do not update your password, you will lose access to all Microsoft services.<br><br>
+        IT Support Team
+      </div>
+      <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
+        <span class="pill pill-amber">Unofficial domain</span>
+        <span class="pill pill-amber">Urgency</span>
+        <span class="pill pill-amber">Credential harvest attempt</span>
+      </div>
+    </div>
+
+    <div class="input-card" style="border-color:rgba(16,185,129,0.3)">
+      <label style="color:#6EE7B7">🟢 SAFE — Legitimate Newsletter</label>
+      <div style="font-family:var(--mono);font-size:12px;color:var(--muted);line-height:1.7;margin-top:8px">
+        <b style="color:#6EE7B7">From:</b> newsletter@github.com<br>
+        <b style="color:#6EE7B7">Subject:</b> GitHub Digest — Your weekly activity summary<br><br>
+        Hi Alex,<br><br>
+        Here's your GitHub activity for the week of June 23–29, 2026.<br><br>
+        • 3 pull requests merged<br>
+        • 12 commits across 2 repositories<br><br>
+        View your full activity at github.com/dashboard<br><br>
+        To unsubscribe, click here.<br><br>
+        GitHub, Inc. · 88 Colin P Kelly Jr Street · San Francisco, CA 94107
+      </div>
+      <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
+        <span class="pill pill-green">Official domain</span>
+        <span class="pill pill-green">Personalised</span>
+        <span class="pill pill-green">Physical address</span>
+        <span class="pill pill-green">Unsubscribe option</span>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /wrap -->
+
+<script>
+// ── Sample emails ─────────────────────────────────────────────────────────────
+const samples = {
+  bank: {
+    from: 'security@secure-bankofamerica-alerts.com',
+    subject: 'URGENT: Your account has been suspended — verify immediately',
+    body: `Dear Valued Customer,
+
+We have detected suspicious activity on your Bank of America account. Your account has been temporarily SUSPENDED for security reasons.
+
+To restore access IMMEDIATELY, click the link below:
+http://bankofamerica-secure-login.xyz/verify?id=9282&token=abcd
+
+You MUST verify within 24 HOURS or your account will be PERMANENTLY closed and funds may be frozen.
+
+Please provide your:
+- Online banking username and password
+- Social Security Number (last 4 digits)
+- Card number and CVV
+
+Failure to act will result in permanent account closure.
+
+Bank of America Security Team
+© 2024 Bank of America Corporation`,
+    headers: `Return-Path: <bounce@spam-server.ru>
+Received: from spam-server.ru (192.168.99.1)
+From: "Bank of America Security" <security@secure-bankofamerica-alerts.com>
+Reply-To: collect@phish-collector.net
+X-Mailer: PhishKit v3.2
+Authentication-Results: spf=fail; dkim=none; dmarc=fail`
+  },
+  prize: {
+    from: 'winner-notification@global-lottery-2026.com',
+    subject: '🎉 CONGRATULATIONS! You have WON $500,000 — Claim Now',
+    body: `Dear Lucky Winner,
+
+We are pleased to inform you that your email address has been selected as the WINNER of our 2026 Global Lottery. You have won the sum of FIVE HUNDRED THOUSAND US DOLLARS ($500,000.00).
+
+To claim your prize you must:
+1. Reply with your full name, address, and phone number
+2. Pay a small processing fee of $150 via wire transfer
+3. Provide a copy of your passport for verification
+
+Contact our claims officer Mr. David Smith at: claimsoffice247@gmail.com
+
+This offer EXPIRES in 48 hours. Do not share this email with anyone.
+
+Global International Lottery Commission
+London, United Kingdom`,
+    headers: `Return-Path: <noreply@spambot.cn>
+From: "Global Lottery Commission" <winner-notification@global-lottery-2026.com>
+Reply-To: claimsoffice247@gmail.com
+X-Originating-IP: 203.0.113.45
+Authentication-Results: spf=fail; dkim=fail; dmarc=fail`
+  },
+  it: {
+    from: 'it-helpdesk@your-company-support.net',
+    subject: 'Action Required: Microsoft 365 Password Expires in 2 Days',
+    body: `Hello,
+
+Your Microsoft 365 password will expire in 2 days. To avoid losing access to your email and documents, please update your password immediately.
+
+Click here to update: https://microsoft365-renewal.your-company-support.net/update
+
+Note: If you do not update your password by Friday, your account will be locked and IT will need to manually reset access, which may take 3-5 business days.
+
+IT Support Team
+Your Company`,
+    headers: `From: "IT Helpdesk" <it-helpdesk@your-company-support.net>
+Reply-To: it-helpdesk@your-company-support.net
+Authentication-Results: spf=softfail; dkim=none`
+  },
+  legit: {
+    from: 'newsletter@github.com',
+    subject: 'GitHub Digest — Your weekly activity summary (June 23–29)',
+    body: `Hi Alex,
+
+Here's your GitHub activity summary for the week of June 23–29, 2026:
+
+• 3 pull requests merged
+• 12 commits across 2 repositories
+• 5 issues closed
+
+Trending in your network:
+- awesome-llm-tools (⭐ 2.4k new stars this week)
+
+View your full dashboard: https://github.com/dashboard
+
+---
+You're receiving this because you opted in to weekly digests.
+Unsubscribe: https://github.com/settings/notifications
+
+GitHub, Inc. · 88 Colin P Kelly Jr Street · San Francisco, CA 94107
+© 2026 GitHub, Inc.`,
+    headers: `From: GitHub <newsletter@github.com>
+DKIM-Signature: v=1; a=rsa-sha256; d=github.com; s=pf2023;
+Authentication-Results: spf=pass smtp.mailfrom=github.com; dkim=pass; dmarc=pass`
+  }
+};
+
+function loadSample(key) {
+  const s = samples[key];
+  document.getElementById('inp-from').value    = s.from;
+  document.getElementById('inp-subject').value = s.subject;
+  document.getElementById('inp-body').value    = s.body;
+  document.getElementById('inp-headers').value = s.headers;
+  switchTab('analyze');
+  document.getElementById('result-area').style.display = 'none';
+  window.scrollTo({top: 0, behavior:'smooth'});
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach((t,i) => {
+    const names = ['analyze','awareness','samples'];
+    t.classList.toggle('active', names[i] === name);
+  });
+  document.querySelectorAll('.tab-content').forEach(c => {
+    c.classList.toggle('active', c.id === 'tab-' + name);
+  });
+}
+
+// ── Analysis engine ───────────────────────────────────────────────────────────
+function analyzeEmail() {
+  const from    = document.getElementById('inp-from').value.trim();
+  const subject = document.getElementById('inp-subject').value.trim();
+  const body    = document.getElementById('inp-body').value.trim();
+  const headers = document.getElementById('inp-headers').value.trim();
+
+  if (!from && !subject && !body) {
+    alert('Please enter at least the sender and email body to analyze.');
+    return;
+  }
+
+  const btn     = document.getElementById('analyze-btn');
+  const spinner = document.getElementById('spinner');
+  const btnText = document.getElementById('btn-text');
+  btn.disabled  = true;
+  spinner.style.display = 'block';
+  btnText.textContent   = 'Analyzing…';
+
+  setTimeout(() => {
+    const result = runAnalysis(from, subject, body, headers);
+    renderResult(result);
+    btn.disabled = false;
+    spinner.style.display = 'none';
+    btnText.textContent   = '⚡ Analyze Email';
+    document.getElementById('result-area').scrollIntoView({behavior:'smooth', block:'start'});
+  }, 1200);
+}
+
+function runAnalysis(from, subject, body, headers) {
+  const all   = (from + ' ' + subject + ' ' + body + ' ' + headers).toLowerCase();
+  const indicators = [];
+  let score = 0;
+
+  // ── Sender checks ──
+  const suspDomains = ['gmail','yahoo','hotmail','outlook','proton'];
+  const fromDom = from.split('@')[1] || '';
+  const fromLow = from.toLowerCase();
+
+  if (fromDom && suspDomains.some(d => fromDom.includes(d)) && subject && (subject.toLowerCase().includes('bank') || subject.toLowerCase().includes('paypal') || subject.toLowerCase().includes('amazon') || subject.toLowerCase().includes('microsoft'))) {
+    indicators.push({icon:'📧', level:'red', title:'Free Email for Corporate Impersonation', detail:`Sender uses "${fromDom}" while claiming to be a corporation. Legitimate companies use their own domain.`});
+    score += 30;
+  }
+
+  const lookalike = /(paypa1|amaz0n|arnazon|g00gle|micros0ft|bankofamerica-|secure-.*\.com|.*-alerts\.|.*-secure\.|.*-support\.net)/.test(fromLow);
+  if (lookalike) {
+    indicators.push({icon:'🕵️', level:'red', title:'Lookalike / Typosquat Domain', detail:`The sender domain "${fromDom}" appears to mimic a legitimate brand using character substitution or extra keywords.`});
+    score += 40;
+  }
+
+  const replyMismatch = headers && headers.toLowerCase().includes('reply-to') &&
+    !headers.toLowerCase().includes('reply-to: ' + fromDom);
+  if (replyMismatch) {
+    indicators.push({icon:'↩️', level:'red', title:'Reply-To Mismatch', detail:'The Reply-To address differs from the sender, redirecting responses to an attacker-controlled inbox.'});
+    score += 25;
+  }
+
+  // ── Subject checks ──
+  const urgencyWords = ['urgent','immediate','suspend','verify','expire','locked','compromised','action required','act now','within 24','48 hours','won','winner','congratulation','selected'];
+  const subjectLow = subject.toLowerCase();
+  const urgFound = urgencyWords.filter(w => subjectLow.includes(w));
+  if (urgFound.length > 0) {
+    indicators.push({icon:'⏰', level:'red', title:'Urgency / Fear Trigger in Subject', detail:`Detected urgency phrases: "${urgFound.slice(0,3).join('", "')}" — classic social engineering to bypass rational thinking.`});
+    score += 20;
+  }
+
+  if (/[A-Z]{3,}/.test(subject)) {
+    indicators.push({icon:'🔊', level:'amber', title:'Excessive Capitalisation in Subject', detail:'ALL CAPS usage is a common spam/phishing tactic to grab attention and manufacture urgency.'});
+    score += 8;
+  }
+
+  // ── Body checks ──
+  const bodyLow = body.toLowerCase();
+
+  const credReq = /(password|credit card|card number|cvv|ssn|social security|bank account|routing number)/i.test(body);
+  if (credReq) {
+    indicators.push({icon:'🔑', level:'red', title:'Credential / PII Request', detail:'Email directly requests sensitive data (passwords, card numbers, SSN). Legitimate organisations never ask for this via email.'});
+    score += 45;
+  }
+
+  const suspLinks = body.match(/https?:\/\/[^\s]+/g) || [];
+  const badLinks  = suspLinks.filter(l => {
+    const d = l.replace('https://','').replace('http://','').split('/')[0].toLowerCase();
+    return /(\.xyz|\.ru|\.cn|\.tk|\.ml|\.cf|\.ga)/.test(d) ||
+           /\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}/.test(d) ||
+           lookalike;
+  });
+  if (badLinks.length > 0) {
+    indicators.push({icon:'🔗', level:'red', title:'Suspicious URL(s) Detected', detail:`Found ${badLinks.length} suspicious link(s) with unusual TLDs or IP addresses: ${badLinks[0]}`});
+    score += 35;
+  } else if (suspLinks.length > 0) {
+    indicators.push({icon:'🔗', level:'amber', title:'External Links Present', detail:`${suspLinks.length} external link(s) found. Verify each URL carefully before clicking.`});
+    score += 10;
+  }
+
+  const generic = /(dear (customer|user|client|valued member|account holder)|hello user|dear sir\/madam)/i.test(body);
+  if (generic) {
+    indicators.push({icon:'👤', level:'amber', title:'Generic / Impersonal Greeting', detail:'Uses a generic salutation instead of your name. Legitimate organisations you have accounts with know your name.'});
+    score += 12;
+  }
+
+  const prizeWords = /(you have won|you are selected|lottery|prize|reward|claim your|gift card|free iphone)/i.test(body);
+  if (prizeWords) {
+    indicators.push({icon:'🏆', level:'red', title:'Prize / Lottery Scam Indicators', detail:"Claims of winning a prize or lottery are almost always scams, especially if you didn't enter a contest."});
+    score += 40;
+  }
+
+  const feeRequest = /(processing fee|transfer fee|handling fee|send \$|wire transfer|western union|money gram)/i.test(body);
+  if (feeRequest) {
+    indicators.push({icon:'💸', level:'red', title:'Advance Fee / Money Transfer Request', detail:'Requesting upfront payment to release a prize or process a transaction is a hallmark of advance-fee fraud.'});
+    score += 45;
+  }
+
+  const threats = /(permanently (closed|suspended|deleted)|account will be (terminated|blocked)|legal action)/i.test(body);
+  if (threats) {
+    indicators.push({icon:'⚠️', level:'amber', title:'Threats & Consequences', detail:'Threats of account closure or legal action are used to pressure victims into acting without thinking.'});
+    score += 18;
+  }
+
+  // ── Header checks ──
+  if (headers) {
+    const headLow = headers.toLowerCase();
+    if (headLow.includes('spf=fail') || headLow.includes('dkim=fail') || headLow.includes('dmarc=fail')) {
+      indicators.push({icon:'🛡️', level:'red', title:'Authentication Failure (SPF/DKIM/DMARC)', detail:'Email failed one or more authentication checks. The domain owner did not authorise this sender — strong sign of spoofing.'});
+      score += 40;
+    } else if (headLow.includes('spf=pass') && headLow.includes('dkim=pass')) {
+      indicators.push({icon:'✅', level:'green', title:'Email Authentication Passed', detail:'SPF and DKIM checks passed. The email was sent from an authorised server for this domain.'});
+      score -= 10;
+    }
+    if (headLow.includes('phishkit') || headLow.includes('spam-server') || headLow.includes('.ru') || headLow.includes('.cn')) {
+      indicators.push({icon:'🌐', level:'red', title:'Suspicious Origin Server', detail:'Email originated from a known spam or phishing infrastructure server.'});
+      score += 30;
+    }
+  }
+
+  // If no indicators found, it looks clean
+  if (indicators.length === 0) {
+    indicators.push({icon:'✅', level:'green', title:'No Major Red Flags Detected', detail:'No obvious phishing indicators were found. However, always exercise caution with unexpected emails.'});
+  }
+
+  score = Math.max(0, Math.min(100, score));
+
+  let verdict, sub;
+  if (score >= 55)      { verdict = 'phishing';   sub = 'This email exhibits multiple high-confidence phishing indicators. Do NOT click any links or provide any information.'; }
+  else if (score >= 25) { verdict = 'suspicious';  sub = 'This email shows suspicious characteristics. Exercise caution — verify the sender through official channels before responding.'; }
+  else                  { verdict = 'safe';        sub = 'This email appears legitimate based on the available indicators. Always stay alert for unexpected requests.'; }
+
+  return { score, verdict, sub, indicators, from, subject, headers };
+}
+
+function renderResult(r) {
+  const area = document.getElementById('result-area');
+  area.style.display = 'block';
+
+  // Verdict bar
+  const bar = document.getElementById('verdict-bar');
+  bar.className = 'verdict-bar ' + r.verdict;
+  document.getElementById('verdict-icon').textContent =
+    r.verdict === 'phishing' ? '🚨' : r.verdict === 'suspicious' ? '⚠️' : '✅';
+  document.getElementById('verdict-title').textContent =
+    r.verdict === 'phishing' ? 'PHISHING DETECTED' : r.verdict === 'suspicious' ? 'SUSPICIOUS EMAIL' : 'LIKELY SAFE';
+  document.getElementById('verdict-sub').textContent = r.sub;
+
+  // Score ring
+  const scoreVal = document.getElementById('score-val');
+  const arc      = document.getElementById('score-arc');
+  const circumf  = 188.5;
+  const offset   = circumf - (r.score / 100) * circumf;
+  arc.style.strokeDashoffset = offset;
+  arc.style.stroke = r.score >= 55 ? '#EF4444' : r.score >= 25 ? '#F59E0B' : '#10B981';
+  scoreVal.textContent = r.score + '%';
+  scoreVal.style.color = r.score >= 55 ? '#EF4444' : r.score >= 25 ? '#F59E0B' : '#10B981';
+
+  // Indicators
+  const grid = document.getElementById('indicators-grid');
+  grid.innerHTML = r.indicators.map(ind => `
+    <div class="indicator-card flag-${ind.level === 'red' ? 'red' : ind.level === 'amber' ? 'amber' : 'green'}">
+      <div class="ind-icon">${ind.icon}</div>
+      <div class="ind-body">
+        <h4>${ind.title}</h4>
+        <p>${ind.detail}</p>
+      </div>
+    </div>
+  `).join('');
+
+  // Header analysis
+  const hSec = document.getElementById('header-section');
+  if (r.headers) {
+    hSec.style.display = 'block';
+    const formatted = r.headers
+      .replace(/(spf=fail|dkim=fail|dmarc=fail)/gi, '<span class="hl-red">$1</span>')
+      .replace(/(spf=pass|dkim=pass|dmarc=pass)/gi, '<span class="hl-green">$1</span>')
+      .replace(/(spf=softfail|dkim=none)/gi, '<span class="hl-amber">$1</span>')
+      .replace(/(spam-server|phish|bounce@)/gi, '<span class="hl-red">$1</span>');
+    document.getElementById('header-output').innerHTML = formatted;
+  } else {
+    hSec.style.display = 'none';
+  }
+
+  // Risk table
+  const tbody = document.getElementById('risk-tbody');
+  const rows = [
+    ['Sender Identity', r.from || '—', r.from && /(paypa1|amaz0n|arnazon|g00gle|secure-.*\.|alerts\.)/.test(r.from.toLowerCase()) ? 'HIGH' : r.from ? 'LOW' : 'N/A'],
+    ['Subject Analysis', r.subject || '—', /URGENT|IMMEDIATE|SUSPEND|WON|EXPIRE/i.test(r.subject||'') ? 'HIGH' : 'LOW'],
+    ['Email Authentication', r.headers ? (r.headers.toLowerCase().includes('fail') ? 'SPF/DKIM/DMARC Failures' : 'Checks Passed') : 'Not provided', r.headers ? (r.headers.toLowerCase().includes('fail') ? 'HIGH' : 'LOW') : 'INFO'],
+    ['Link Safety', r.verdict === 'phishing' ? 'Suspicious URLs detected' : 'No malicious links found', r.verdict === 'phishing' ? 'HIGH' : 'LOW'],
+    ['Overall Risk Score', r.score + '%', r.score >= 55 ? 'HIGH' : r.score >= 25 ? 'MEDIUM' : 'LOW'],
+  ];
+  tbody.innerHTML = rows.map(([cat, finding, sev]) => `
+    <tr>
+      <td>${cat}</td>
+      <td style="color:var(--muted);font-size:12px;font-family:var(--mono)">${finding.length > 60 ? finding.slice(0,60)+'…' : finding}</td>
+      <td><span class="pill ${sev==='HIGH'?'pill-red':sev==='MEDIUM'?'pill-amber':sev==='LOW'?'pill-green':'pill-blue'}">${sev}</span></td>
+    </tr>
+  `).join('');
+
+  // Tips
+  const tips = r.verdict === 'phishing' ? [
+    'Do NOT click any links or download attachments in this email.',
+    'Do NOT reply or provide any personal information.',
+    'Report the email as phishing to your email provider.',
+    'If you already clicked a link, change your passwords immediately and enable MFA.',
+    'Forward the email to your organisation\'s security team or anti-phishing@[company].com.',
+    'Check your accounts for unauthorised activity.',
+  ] : r.verdict === 'suspicious' ? [
+    'Do not click links — navigate directly to the official website by typing the URL.',
+    'Contact the sender through official contact details to verify the request.',
+    'Check the sender\'s full email address, not just the display name.',
+    'Enable multi-factor authentication on all important accounts.',
+    'When in doubt, treat the email as phishing.',
+  ] : [
+    'Continue to stay vigilant — even legitimate-looking emails can be phishing.',
+    'Enable MFA on all important accounts for an extra layer of security.',
+    'Keep your browser and operating system updated.',
+    'Use a password manager to avoid credential reuse.',
+  ];
+
+  document.getElementById('tips-list').innerHTML = tips.map(t => `<li>${t}</li>`).join('');
+}
+</script>
+</body>
+</html>
