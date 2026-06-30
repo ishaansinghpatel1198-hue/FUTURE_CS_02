@@ -51,9 +51,8 @@ FileDescriptionPhishGuard_WebApp_FUTURE_CS_02.htmlInteractive web applicationPhi
 Phishing detection · Email threat analysis · Security awareness content design · Risk classification · Client-ready documentation
 
 👤 Author
-ISHAAN
 
-(Your Name) — Cyber Security Intern, Future Interns
+(ISHAAN PATEL) — Cyber Security Intern, Future Interns
 LinkedIn | Portfolio
 
 
